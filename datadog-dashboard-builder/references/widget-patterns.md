@@ -12,6 +12,7 @@ shown here has been confirmed to import and render correctly.
 6. [timeseries — With group_by](#timeseries-groupby)
 7. [toplist — By Count](#toplist-count)
 8. [toplist — By Metric with Formula](#toplist-metric)
+9. [group — Collapsible Section](#group)
 
 ---
 
@@ -109,7 +110,7 @@ Use for single-metric time series like requests over time.
   "definition": {
     "title": "Requests Over Time",
     "show_legend": true,
-    "legend_layout": "auto",
+    "legend_layout": "vertical",
     "type": "timeseries",
     "requests": [
       {
@@ -158,7 +159,7 @@ Use when comparing multiple series (e.g., downloads by compute platform).
   "definition": {
     "title": "Downloads by Compute Platform",
     "show_legend": true,
-    "legend_layout": "auto",
+    "legend_layout": "vertical",
     "type": "timeseries",
     "requests": [
       {
@@ -224,7 +225,7 @@ Use for rates like error rate or cache hit rate as a percentage.
   "definition": {
     "title": "Error Rate (%)",
     "show_legend": true,
-    "legend_layout": "auto",
+    "legend_layout": "vertical",
     "legend_columns": ["avg", "min", "max", "value", "sum"],
     "type": "timeseries",
     "requests": [
@@ -287,7 +288,7 @@ Use when you want Datadog to automatically break down by a facet (e.g., status c
   "definition": {
     "title": "Requests by Status Code",
     "show_legend": true,
-    "legend_layout": "auto",
+    "legend_layout": "vertical",
     "type": "timeseries",
     "requests": [
       {
@@ -445,3 +446,51 @@ Use for ranked lists by a computed metric (e.g., bandwidth in GB).
 **Notes:**
 - When sorting by a metric (not count), the `group_by.sort` must include both `aggregation` and `metric`.
 - The formula transforms the display (bytes → GB) but the sort still uses the raw metric.
+
+---
+
+## group — Collapsible Section {#group}
+
+Use to organize related widgets into a named, collapsible section. Works in `ordered` layout dashboards only.
+
+```json
+{
+  "definition": {
+    "title": "CUDA Platform",
+    "type": "group",
+    "layout_type": "ordered",
+    "widgets": [
+      {
+        "definition": {
+          "title": "CUDA Total Downloads",
+          "type": "query_value",
+          "requests": [
+            {
+              "queries": [
+                {
+                  "data_source": "logs",
+                  "name": "a",
+                  "search": {
+                    "query": "source:cloudflare @ClientRequestHost:example.com @ClientRequestPath:*whl\\/cu*.whl NOT @ClientRequestPath:*.whl.metadata"
+                  },
+                  "indexes": ["*"],
+                  "compute": { "aggregation": "count" }
+                }
+              ],
+              "response_format": "scalar",
+              "formulas": [{ "formula": "a" }]
+            }
+          ],
+          "autoscale": true
+        }
+      }
+    ]
+  }
+}
+```
+
+**Notes:**
+- `group` widgets have their own `layout_type: "ordered"` and a nested `widgets` array.
+- Any widget type can go inside a group — `query_value`, `timeseries`, `toplist`, even other groups.
+- Groups are collapsible in the Datadog UI, making them ideal for per-platform or per-service breakdowns where some sections (e.g., low-volume platforms like ROCm or XPU) can be folded away.
+- Query names inside group widgets follow the same rules as top-level widgets: alphanumeric + underscores only, no parentheses or special characters.

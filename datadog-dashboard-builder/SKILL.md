@@ -91,14 +91,30 @@ These are the things that cause silent import failures or broken widgets:
      "order_by": [{"type": "formula", "index": 0, "order": "desc"}]
    }
    ```
+   **Never add a `limit` field inside the `sort` object within `group_by`.** The `limit` belongs on the `group_by` object itself. Putting it inside `sort` causes an import validation error.
+
+8. **`legend_layout` valid values are `"auto"`, `"horizontal"`, and `"vertical"` only.** The value `"table"` appears in the Datadog UI but is rejected by the import API with a schema error. Use `"vertical"` to get a clearly toggle-able legend list alongside the chart. Do not set `legend_columns` when using `"vertical"` or any non-table layout — that field is only valid with `"table"` and will cause its own import error.
+
+9. **Query `name` fields must be valid identifiers: lowercase letters, numbers, and underscores only.** No parentheses, spaces, hyphens, or dots. When auto-generating names from display aliases like `"Bandwidth (GB)"`, strip all non-alphanumeric characters first — `"bandwidth_gb"` not `"bandwidth_(gb)"`. An invalid name causes a runtime "Query Error / Invalid Query" on the widget even though the dashboard imports successfully.
+
+10. **`sum` metric aggregation queries are stricter than `count` queries.** Patterns that work fine for counting log events can cause "Invalid Query" runtime errors in widgets using `sum` on a metric field (e.g., `@EdgeResponseBodyBytes`). Two specific traps:
+    - **Do not use two `@ClientRequestPath` filters on the same query.** If you need to scope by path and also exclude something, merge them into a single pattern instead of adding a second filter clause.
+    - **`NOT @field:value` negation is not supported in `sum` aggregation queries.** It causes a runtime "Invalid Query" error even though import succeeds.
+
+11. **Datadog wildcard matching is not end-anchored.** `@ClientRequestPath:*.whl` can match `.whl.metadata` files because Datadog finds `.whl` anywhere in the path, not just at the end. To exclude metadata files from count-based download queries, add `NOT @ClientRequestPath:*.whl.metadata` explicitly. For bandwidth (`sum`) queries, skip this exclusion (the `NOT` syntax breaks `sum` queries as noted above) — `.whl.metadata` files are a few KB vs hundreds of MB per wheel, so their impact on GB totals is negligible.
+
+12. **Use `group` widgets to create collapsible dashboard sections.** In `ordered` layout dashboards, you can nest widgets inside a group to create a labelled, collapsible section — useful for per-platform, per-service, or per-environment breakdowns. See `references/widget-patterns.md` for the structure.
+
+13. **Public dashboard share links are tied to a specific dashboard ID.** Importing a JSON file always creates a *new* dashboard with a new ID — it does not update an existing one. If you need the existing public URL to keep working after editing the JSON, use the API: `PUT /api/v1/dashboard/{dashboard_id}` with the updated JSON body.
 
 ## Widget Patterns
 
-Read `references/widget-patterns.md` for copy-paste-ready templates of each widget type. The three widget types you'll use most are:
+Read `references/widget-patterns.md` for copy-paste-ready templates of each widget type. The widget types you'll use most are:
 
 - **`query_value`** — Single number KPIs (total requests, p99 latency, error count)
 - **`timeseries`** — Line/bar charts over time (traffic trends, error rates, CPU usage)
 - **`toplist`** — Ranked lists (top endpoints, top services, top hosts by CPU)
+- **`group`** — Collapsible sections containing any mix of the above
 
 ## Organizing Dashboards
 
